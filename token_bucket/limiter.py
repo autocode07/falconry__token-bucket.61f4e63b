@@ -112,18 +112,35 @@ class Limiter(object):
             be available in the bucket to be conforming. Otherwise,
             no tokens will be removed (it's all or nothing).
         """
-
-        if not key:
-            if key is None:
-                raise TypeError('key may not be None')
-
-            raise ValueError('key must not be a non-empty string or bytestring')
-
-        if num_tokens is None:
-            raise TypeError('num_tokens may not be None')
-
+        import time
+    
         if num_tokens < 1:
             raise ValueError('num_tokens must be >= 1')
-
-        self._storage.replenish(key, self._rate, self._capacity)
-        return self._storage.consume(key, num_tokens)
+    
+        current_time = time.time()
+    
+        # Get current bucket state from storage
+        bucket_data = self._storage.get_bucket(key)
+    
+        if bucket_data is None:
+            # Bucket doesn't exist, create it with full capacity
+            tokens = self._capacity
+            last_update = current_time
+        else:
+            tokens, last_update = bucket_data
+        
+            # Calculate tokens to add based on elapsed time
+            time_elapsed = current_time - last_update
+            tokens_to_add = time_elapsed * self._rate
+            tokens = min(self._capacity, tokens + tokens_to_add)
+    
+        # Check if we have enough tokens
+        if tokens >= num_tokens:
+            # Consume the tokens
+            tokens -= num_tokens
+            self._storage.set_bucket(key, (tokens, current_time))
+            return True
+        else:
+            # Not enough tokens, update the bucket time but don't consume
+            self._storage.set_bucket(key, (tokens, current_time))
+            return False
