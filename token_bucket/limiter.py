@@ -119,9 +119,6 @@ class Limiter(object):
 
             raise ValueError('key must not be a non-empty string or bytestring')
 
-        if num_tokens is None:
-            raise TypeError('num_tokens may not be None')
-
         if num_tokens < 1:
             raise ValueError('num_tokens must be >= 1')
 
