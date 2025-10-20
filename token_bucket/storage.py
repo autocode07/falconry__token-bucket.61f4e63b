@@ -131,10 +131,6 @@ class MemoryStorage(StorageBase):
         This method is exposed for use by the token_bucket.Limiter
         class.
         """
-
-        # NOTE(kgriffs): Assume that the key will be present, since
-        #   replenish() will always be called before consume().
-        tokens_in_bucket = self._buckets[key][0]
         if tokens_in_bucket < num_tokens:
             return False
 
