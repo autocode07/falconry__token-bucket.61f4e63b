@@ -60,41 +60,6 @@ class MemoryStorage(StorageBase):
         """
 
         try:
-            # NOTE(kgriffs): Correctness of this algorithm assumes
-            #   that the calculation of the current time is performed
-            #   in the same order as the updates based on that
-            #   timestamp, across all threads. If an older "now"
-            #   completes before a newer "now", the lower token
-            #   count will overwrite the newer, effectively reducing
-            #   the bucket's capacity temporarily, by a minor amount.
-            #
-            #   While a lock could be used to fix this race condition,
-            #   one isn't used here for the following reasons:
-            #
-            #       1. The condition above will rarely occur, since
-            #          the window of opportunity is quite small and
-            #          even so requires many threads contending for a
-            #          relatively small number of bucket keys.
-            #       2. When the condition does occur, the difference
-            #          in timestamps will be quite small, resulting in
-            #          a negligible loss in tokens.
-            #       3. Depending on the order in which instructions
-            #          are interleaved between threads, the condition
-            #          can be detected and mitigated by comparing
-            #          timestamps. This mitigation is implemented below,
-            #          and serves to further minimize the effect of this
-            #          race condition to negligible levels.
-            #       4. While locking introduces only a small amount of
-            #          overhead (less than a microsecond), there's no
-            #          reason to waste those CPU cycles in light of the
-            #          points above.
-            #       5. If a lock were used, it would only be held for
-            #          a microsecond or less. We are unlikely to see
-            #          much contention for the lock during such a short
-            #          time window, but we might as well remove the
-            #          possibility in light of the points above.
-
-            tokens_in_bucket, last_replenished_at = self._buckets[key]
 
             now = time.monotonic()
 
@@ -104,23 +69,6 @@ class MemoryStorage(StorageBase):
             #   regress by setting the token count to a smaller number.
             if now < last_replenished_at:  # pragma: no cover
                 return
-
-            self._buckets[key] = [
-                # Limit to capacity
-                min(
-                    capacity,
-
-                    # NOTE(kgriffs): The new value is the current number
-                    #   of tokens in the bucket plus the number of
-                    #   tokens generated since last time. Fractional
-                    #   tokens are permitted in order to improve
-                    #   accuracy (now is a float, and rate may be also).
-                    tokens_in_bucket + (rate * (now - last_replenished_at))
-                ),
-
-                # Update the timestamp for use next time
-                now
-            ]
 
         except KeyError:
             self._buckets[key] = [capacity, time.monotonic()]
