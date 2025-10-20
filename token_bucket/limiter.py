@@ -15,7 +15,7 @@
 from .storage_base import StorageBase
 
 
-class Limiter(object):
+class Limiter():
     """Limits demand for a finite resource via keyed token buckets.
 
     A limiter manages a set of token buckets that have an identical
